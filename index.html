@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DM COIN FARMING</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <style>
+        /* Base Styling for Dark Theme & Mobile-Friendly UI */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #1a1a2e; /* Deep dark blue/purple */
+            color: #ffffff;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Utility Classes */
+        .hidden { display: none !important; }
+        .container {
+            padding: 20px;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: #2c2c54; /* Slightly lighter header */
+            border-bottom: 1px solid #4a4a8a;
+        }
+        .coin-display {
+            font-size: 1.5em;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+        }
+        .profile-info {
+            display: flex;
+            align-items: center;
+        }
+        .profile-info img {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin-left: 10px;
+            border: 2px solid #e94560;
+        }
+
+        /* Tab Navigation */
+        .tabs {
+            display: flex;
+            justify-content: space-around;
+            background-color: #2c2c54;
+            padding: 10px 0;
+            position: sticky;
+            bottom: 0;
+            border-top: 1px solid #4a4a8a;
+        }
+        .tab-button {
+            background: none;
+            border: none;
+            color: #8888b8;
+            padding: 10px 15px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+        .tab-button.active {
+            color: #e94560; /* Accent color */
+            font-weight: bold;
+        }
+
+        /* Dashboard/Farming Styles */
+        #farming-tab {
+            text-align: center;
+        }
+        .logo-container {
+            position: relative;
+            margin: 40px auto;
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+            background-color: #0d0d1a;
+        }
+        .logo-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        #farming-button {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            margin-top: 20px;
+            background-color: #e94560;
+            color: white;
+            box-shadow: 0 5px 15px rgba(233, 69, 96, 0.4);
+        }
+        #farming-button:disabled {
+            background-color: #555577;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        
+        /* Progress Bar */
+        .progress-bar-container {
+            background-color: #4a4a8a;
+            border-radius: 15px;
+            height: 30px;
+            margin-top: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: #16e04d; /* Green for progress */
+            transition: width 1s linear;
+        }
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-weight: bold;
+            color: white;
+            font-size: 0.9em;
+        }
+
+        /* Coin Falling Animation */
+        .falling-coin {
+            position: absolute;
+            top: -20px;
+            left: calc(20% + random(60%));
+            font-size: 1.5em;
+            opacity: 0;
+            animation: fall linear infinite;
+        }
+
+        /* Fall Animation Keyframes */
+        @keyframes fall {
+            0% {
+                transform: translateY(0) translateX(0);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(250px) translateX(random(10px) - 5px);
+                opacity: 0;
+            }
+        }
+        
+        /* Admin Panel Styles */
+        #admin-panel {
+            background-color: #0d0d1a;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        #admin-panel h2 {
+            color: #16e04d;
+        }
+        .admin-control {
+            background-color: #2c2c54;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="admin-panel" class="container hidden">
+        <h2>DM COIN FARMING - Admin Panel</h2>
+        <div id="admin-login-form">
+            <p>Admin Access Only. Please Login.</p>
+            <input type="email" id="admin-email" placeholder="Email" value="ahnafadilbsja@gmail.com" style="width: 90%; padding: 10px; margin-bottom: 10px; border-radius: 5px;">
+            <input type="password" id="admin-password" placeholder="Password" value="dmadmin" style="width: 90%; padding: 10px; margin-bottom: 10px; border-radius: 5px;">
+            <button onclick="handleAdminLogin()" style="background-color: #16e04d; color: white; padding: 10px 20px; border: none; border-radius: 5px;">Login</button>
+            <p id="admin-login-message" style="color: red;"></p>
+        </div>
+        
+        <div id="admin-controls" class="hidden">
+            <div class="admin-control">
+                <h3>Farming Settings</h3>
+                <label>Rate (Points/24h):</label><input type="number" id="farm-rate" value="10"><br>
+                <button onclick="updateSettings('farming')">Update</button>
+            </div>
+            
+            <div class="admin-control">
+                <h3>Withdrawal Management</h3>
+                <p>Withdrawal Requests will appear here.</p>
+                <button onclick="showWithdrawals()">View & Process</button>
+            </div>
+
+            <div class="admin-control">
+                <h3>Broadcast Message</h3>
+                <textarea id="broadcast-text" placeholder="Enter message to broadcast..."></textarea>
+                <button onclick="sendBroadcast()">Send Broadcast (STUB)</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="user-panel" class="hidden" style="display: flex; flex-direction: column; min-height: 100vh;">
+        
+        <div class="header">
+            <div class="coin-display">
+                <span id="total-coins">0</span> 💰
+            </div>
+            <div class="profile-info">
+                <span id="user-name">User</span>
+                <img id="user-pfp" src="" alt="PFP">
+            </div>
+        </div>
+
+        <div class="container">
+            <div id="dashboard-tab" class="tab-content">
+                <h2 style="text-align: center;">DM COIN FARMING 🐉</h2>
+                
+                <div class="logo-container">
+                    <img src="https://envs.sh/Gt3.jpg/IMG2025092696.jpg" alt="Logo">
+                    <div id="coin-fall-animation">
+                        </div>
+                </div>
+
+                <div id="farm-status-message" style="margin-top: 10px; font-weight: bold; color: #16e04d;">Ready to start!</div>
+
+                <div class="progress-bar-container">
+                    <div id="farming-progress" class="progress-bar"></div>
+                    <div id="progress-text" class="progress-text">0% (0 / 24 hrs)</div>
+                </div>
+
+                <button id="farming-button" onclick="handleFarmingAction()">Start Farming (10 pts / 24h)</button>
+            </div>
+
+            <div id="tasks-tab" class="tab-content hidden">
+                <h2>Tasks 📝</h2>
+                <p>Complete tasks to earn more points!</p>
+                <div class="admin-control">
+                    <h3>YouTube Key Task</h3>
+                    <input type="text" id="yt-key-input" placeholder="Enter Admin Key (e.g., akrup)">
+                    <button onclick="claimYTTask()">Claim Reward (STUB)</button>
+                </div>
+                <div class="admin-control">
+                    <h3>Join Channel</h3>
+                    <button onclick="verifyJoin('channel')">Verify Join (STUB: Requires Server)</button>
+                </div>
+                </div>
+
+            <div id="referral-tab" class="tab-content hidden">
+                <h2>Referral 🤝</h2>
+                <p>Share your link: <strong id="referral-link">Loading...</strong></p>
+                <button onclick="copyReferralLink()">Copy Link</button>
+                <h3 style="margin-top: 20px;">Referral History:</h3>
+                <ul id="referral-list">
+                    </ul>
+            </div>
+
+            <div id="exchange-tab" class="tab-content hidden">
+                <h2>Exchange & Withdrawal 💸</h2>
+                <p>Convert 100 Points = 1 DM COIN</p>
+                <input type="number" id="convert-points" placeholder="Points to Convert">
+                <button onclick="convertCoins()">Convert</button>
+
+                <h3 style="margin-top: 20px;">Withdrawal Request</h3>
+                <input type="text" id="solana-wallet" placeholder="SOLANA WALLET ADDRESS">
+                <input type="number" id="withdraw-amount" placeholder="DM COIN Amount">
+                <button onclick="requestWithdrawal()">Request Withdrawal</button>
+
+                <h3 style="margin-top: 20px;">History:</h3>
+                <ul id="withdrawal-history"></ul>
+            </div>
+
+            <div id="profile-tab" class="tab-content hidden">
+                <h2>Profile 👤</h2>
+                <p>User ID: <strong id="profile-user-id"></strong></p>
+                <p>Total Points: <strong id="profile-total-points">0</strong></p>
+                <p>Total DM COIN Exchanged: <strong id="profile-dm-coin">0</strong></p>
+                <p>Referral Count: <strong id="profile-ref-count">0</strong></p>
+                <h3 style="margin-top: 20px;">Detailed Withdrawal History:</h3>
+                </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-button active" onclick="showTab('dashboard')">🏠 Dashboard</button>
+            <button class="tab-button" onclick="showTab('tasks')">⭐ Tasks</button>
+            <button class="tab-button" onclick="showTab('referral')">🔗 Refer</button>
+            <button class="tab-button" onclick="showTab('exchange')">💸 Exchange</button>
+            <button class="tab-button" onclick="showTab('profile')">👤 Profile</button>
+        </div>
+        
+        <div id="level-up-popup" class="hidden" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #e94560; padding: 30px; border-radius: 15px; text-align: center; z-index: 100; box-shadow: 0 0 30px rgba(255, 255, 255, 0.7);">
+            <h2>LEVEL UP! 🎉</h2>
+            <p>You reached Level <span id="new-level">1</span>!</p>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. FIREBASE CONFIG & INITIALIZATION ---
+        // ⚠️ IMPORTANT: REPLACE THESE PLACEHOLDERS WITH YOUR ACTUAL FIREBASE CONFIG
+        const firebaseConfig = {
+  apiKey: "AIzaSyASWPlUEjeTOWVj-EShNtGaeeZQHMv3yxE",
+  authDomain: "dm-coin-farming-point.firebaseapp.com",
+  projectId: "dm-coin-farming-point",
+  storageBucket: "dm-coin-farming-point.firebasestorage.app",
+  messagingSenderId: "245444140845",
+  appId: "1:245444140845:web:7480bfa27949c180e3bda4"
+};
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // --- 2. TELEGRAM WEBAPP & USER VARIABLES ---
+        let Tg;
+        let userData = {
+            id: '123456789', // Default for non-TG access / Testing
+            username: 'tester_user',
+            first_name: 'Test',
+            photo_url: 'https://envs.sh/LhM.jpg' // Default PFP
+        };
+        let userDocRef; // Firestore document reference for the current user
+
+        // --- 3. STATE VARIABLES ---
+        let isFarming = false;
+        let farmingInterval;
+        const FARM_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+        const FARM_POINTS_PER_CYCLE = 10;
+        let lastFarmStartTime = 0;
+        let totalCoins = 0;
+        
+        // --- 4. CORE INITIALIZATION FUNCTION ---
+        async function initializeApp() {
+            // Check for WebApp environment
+            const isTelegramWebApp = typeof window.Telegram !== 'undefined' && window.Telegram.WebApp.initData.length > 0;
+            const userPanel = document.getElementById('user-panel');
+            const adminPanel = document.getElementById('admin-panel');
+
+            if (isTelegramWebApp) {
+                // User Panel Flow
+                Tg = window.Telegram.WebApp;
+                Tg.ready();
+                
+                // Set User Data from Telegram
+                if (Tg.initDataUnsafe.user) {
+                    userData.id = Tg.initDataUnsafe.user.id.toString();
+                    userData.username = Tg.initDataUnsafe.user.username || 'N/A';
+                    userData.first_name = Tg.initDataUnsafe.user.first_name || 'User';
+                    userData.photo_url = Tg.initDataUnsafe.user.photo_url || userData.photo_url;
+                }
+                
+                userDocRef = db.collection('users').doc(userData.id);
+                
+                // Show User Panel
+                adminPanel.classList.add('hidden');
+                userPanel.classList.remove('hidden');
+
+                // Load and sync user data
+                await loadAndSyncUserData();
+                
+                // Set UI profile info
+                document.getElementById('user-name').textContent = userData.first_name;
+                document.getElementById('user-pfp').src = userData.photo_url;
+                
+                // Setup Real-time listener for user data
+                userDocRef.onSnapshot(doc => {
+                    if (doc.exists) {
+                        const data = doc.data();
+                        updateUI(data);
+                    }
+                });
+
+                // Check for referral
+                const startParam = new URLSearchParams(Tg.initData).get('start');
+                if (startParam && startParam !== userData.id) {
+                    // This is a new user referred by 'startParam'
+                    // Implement server-side check and reward here
+                }
+
+                // Start farming check/update
+                checkFarmingStatus();
+
+            } else {
+                // Admin Panel / Direct Browser Access Flow
+                userPanel.classList.add('hidden');
+                adminPanel.classList.remove('hidden');
+                document.body.style.display = 'block'; // Make sure body is visible
+            }
+        }
+
+        // --- 5. DATA LOADING & SYNCHRONIZATION ---
+        async function loadAndSyncUserData() {
+            try {
+                // 1. Try to load from LocalStorage
+                const localData = localStorage.getItem(`dmcoin_user_${userData.id}`);
+                if (localData) {
+                    const data = JSON.parse(localData);
+                    updateUI(data); // Show cached data immediately
+                }
+
+                // 2. Fetch from Firebase
+                const doc = await userDocRef.get();
+                if (doc.exists) {
+                    const data = doc.data();
+                    // Merge/Update data: Telegram data is authoritative for profile info
+                    const mergedData = {
+                        ...data,
+                        username: userData.username,
+                        first_name: userData.first_name,
+                        photo_url: userData.photo_url,
+                    };
+                    updateUI(mergedData);
+                    localStorage.setItem(`dmcoin_user_${userData.id}`, JSON.stringify(mergedData));
+                    return mergedData;
+                } else {
+                    // Create new user document
+                    const newUserData = {
+                        id: userData.id,
+                        username: userData.username,
+                        first_name: userData.first_name,
+                        photo_url: userData.photo_url,
+                        totalPoints: 0,
+                        totalDMCoins: 0,
+                        xp: 0,
+                        level: 1,
+                        referralCount: 0,
+                        lastFarmTime: 0, // Timestamp
+                        farmingActive: false,
+                        withdrawalHistory: [],
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    };
+                    await userDocRef.set(newUserData);
+                    localStorage.setItem(`dmcoin_user_${userData.id}`, JSON.stringify(newUserData));
+                    return newUserData;
+                }
+            } catch (error) {
+                console.error("Error loading user data:", error);
+                // Fallback to local storage or default data
+            }
+        }
+
+        // --- 6. UI UPDATE LOGIC ---
+        function updateUI(data) {
+            totalCoins = data.totalPoints || 0;
+            document.getElementById('total-coins').textContent = totalCoins.toLocaleString();
+            
+            // Farming data
+            lastFarmStartTime = data.lastFarmTime || 0;
+            isFarming = data.farmingActive || false;
+            
+            // Profile data
+            document.getElementById('profile-user-id').textContent = data.id;
+            document.getElementById('profile-total-points').textContent = totalCoins.toLocaleString();
+            document.getElementById('profile-dm-coin').textContent = (data.totalDMCoins || 0).toLocaleString();
+            document.getElementById('profile-ref-count').textContent = (data.referralCount || 0).toLocaleString();
+            
+            // Update LocalStorage
+            localStorage.setItem(`dmcoin_user_${userData.id}`, JSON.stringify(data));
+        }
+
+
+        // --- 7. FARMING LOGIC ---
+        function checkFarmingStatus() {
+            clearInterval(farmingInterval); // Clear any existing interval
+            const now = Date.now();
+            const farmButton = document.getElementById('farming-button');
+            const progressText = document.getElementById('progress-text');
+            
+            if (isFarming && lastFarmStartTime) {
+                const elapsed = now - lastFarmStartTime;
+                const remaining = FARM_DURATION_MS - elapsed;
+
+                if (remaining <= 0) {
+                    // Farming finished, ready to claim
+                    farmButton.textContent = `CLAIM ${FARM_POINTS_PER_CYCLE} POINTS!`;
+                    farmButton.disabled = false;
+                    progressText.textContent = "100% (CLAIM REWARD)";
+                    document.getElementById('farming-progress').style.width = '100%';
+                    stopCoinAnimation();
+                } else {
+                    // Farming in progress
+                    farmButton.textContent = 'FARMING... (Claim in Progress)';
+                    farmButton.disabled = true;
+                    startCoinAnimation();
+                    
+                    farmingInterval = setInterval(updateFarmingProgress, 1000); // Update every second
+                }
+            } else {
+                // Not farming, or claimed
+                farmButton.textContent = `Start Farming (${FARM_POINTS_PER_CYCLE} pts / 24h)`;
+                farmButton.disabled = false;
+                document.getElementById('farming-progress').style.width = '0%';
+                progressText.textContent = "0% (0 / 24 hrs)";
+                stopCoinAnimation();
+            }
+        }
+
+        async function handleFarmingAction() {
+            if (!isFarming) {
+                // Start Farming
+                startFarming();
+            } else {
+                // Claim Reward
+                const now = Date.now();
+                if (now - lastFarmStartTime >= FARM_DURATION_MS) {
+                    await claimFarmingReward();
+                } else {
+                    // Should be disabled, but if somehow tapped:
+                    Tg.showAlert('Farming is still in progress. Please wait.');
+                }
+            }
+        }
+
+        async function startFarming() {
+            const now = Date.now();
+            isFarming = true;
+            lastFarmStartTime = now;
+            
+            await userDocRef.update({
+                lastFarmTime: now,
+                farmingActive: true
+            });
+            
+            checkFarmingStatus();
+        }
+
+        async function claimFarmingReward() {
+            isFarming = false;
+            const newTotalPoints = totalCoins + FARM_POINTS_PER_CYCLE;
+            
+            // Check for Level Up (Placeholder logic)
+            const newXP = (newTotalPoints) * 0.1; // Simple XP calc
+            const currentLevel = (await userDocRef.get()).data().level || 1;
+            const newLevel = Math.floor(newXP / 100) + 1; // 100 XP per level
+
+            if (newLevel > currentLevel) {
+                showLevelUpPopup(newLevel);
+            }
+
+            await userDocRef.update({
+                totalPoints: newTotalPoints,
+                farmingActive: false,
+                xp: newXP,
+                level: newLevel,
+                // Do NOT reset lastFarmTime, keep it for history/tracking if needed
+            });
+            
+            Tg.showNotification({type: 'success', text: `Claimed ${FARM_POINTS_PER_CYCLE} points! 🎉`});
+            checkFarmingStatus(); // Restart status check
+        }
+
+        function updateFarmingProgress() {
+            const now = Date.now();
+            const elapsed = now - lastFarmStartTime;
+            const percentage = Math.min(100, (elapsed / FARM_DURATION_MS) * 100);
+            
+            const hoursElapsed = Math.floor(elapsed / (1000 * 60 * 60));
+            
+            document.getElementById('farming-progress').style.width = `${percentage}%`;
+            document.getElementById('progress-text').textContent = `${percentage.toFixed(1)}% (${hoursElapsed} / 24 hrs)`;
+            
+            if (percentage >= 100) {
+                checkFarmingStatus(); // Time to claim!
+            }
+        }
+        
+        // --- 8. ANIMATION LOGIC ---
+        let coinAnimationInterval;
+        function startCoinAnimation() {
+            if (coinAnimationInterval) return; // Already running
+
+            const container = document.getElementById('coin-fall-animation');
+            const emojis = ['💰', '🍂', '🍁'];
+            
+            coinAnimationInterval = setInterval(() => {
+                const coin = document.createElement('div');
+                coin.className = 'falling-coin';
+                coin.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                
+                // Randomize position and animation properties for a natural look
+                const randomLeft = Math.random() * 100;
+                const randomDuration = 3 + Math.random() * 2;
+                const randomDelay = Math.random() * 1;
+
+                coin.style.left = `${randomLeft}%`;
+                coin.style.animationDuration = `${randomDuration}s`;
+                coin.style.animationDelay = `-${randomDelay}s`; // Start some mid-fall
+                
+                container.appendChild(coin);
+
+                // Clean up element after animation to prevent memory leak
+                setTimeout(() => {
+                    coin.remove();
+                }, (randomDuration + randomDelay) * 1000);
+
+            }, 500); // Drop a coin every 500ms
+        }
+
+        function stopCoinAnimation() {
+            clearInterval(coinAnimationInterval);
+            coinAnimationInterval = null;
+            document.getElementById('coin-fall-animation').innerHTML = ''; // Clear all falling coins
+        }
+
+        function showLevelUpPopup(level) {
+            const popup = document.getElementById('level-up-popup');
+            document.getElementById('new-level').textContent = level;
+            popup.classList.remove('hidden');
+            
+            // Simple confetti effect (can be replaced with a library)
+            document.body.style.backgroundColor = '#ffcc00'; 
+            
+            setTimeout(() => {
+                popup.classList.add('hidden');
+                document.body.style.backgroundColor = '#1a1a2e'; // Reset background
+            }, 3000);
+        }
+
+        // --- 9. TAB SWITCHING LOGIC ---
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById(`${tabName}-tab`).classList.remove('hidden');
+            document.querySelector(`.tab-button[onclick*='${tabName}']`).classList.add('active');
+            
+            // Update the back button logic for Telegram WebApp
+            if (Tg) Tg.BackButton.hide(); 
+        }
+
+        // --- 10. TASK STUBS (Require Server/Cloud Functions) ---
+        function claimYTTask() {
+            // ⚠️ STUB: Key validation must be done on the server.
+            const key = document.getElementById('yt-key-input').value;
+            if (key === 'akrup') {
+                Tg.showAlert('Task Completed! (Server verification required in production)');
+                // Update coins in Firebase
+            } else {
+                Tg.showAlert('Invalid Key.');
+            }
+        }
+
+        function verifyJoin(type) {
+             // ⚠️ STUB: Requires a server/Cloud Function to use getChatMember with the bot token.
+             Tg.showAlert(`Verifying ${type} join status... (Server-side check pending)`);
+             // Server would check: await bot.getChatMember('@channel_username', user_id);
+        }
+        
+        // --- 11. REFERRAL LOGIC ---
+        function copyReferralLink() {
+            const link = `http://t.me/Finisher_farming_bot?start=${userData.id}`;
+            document.getElementById('referral-link').textContent = link;
+            navigator.clipboard.writeText(link).then(() => {
+                Tg.showAlert('Referral link copied to clipboard!');
+            }).catch(err => {
+                Tg.showAlert('Could not copy link: ' + err);
+            });
+        }
+
+        // --- 12. EXCHANGE & WITHDRAWAL LOGIC ---
+        function convertCoins() {
+            const points = parseInt(document.getElementById('convert-points').value);
+            if (points < 100 || points % 100 !== 0) {
+                Tg.showAlert('Must convert in multiples of 100 points.');
+                return;
+            }
+            if (points > totalCoins) {
+                Tg.showAlert('Insufficient points.');
+                return;
+            }
+            
+            const dmCoins = points / 100;
+            const newTotalPoints = totalCoins - points;
+            
+            userDocRef.update({
+                totalPoints: newTotalPoints,
+                totalDMCoins: firebase.firestore.FieldValue.increment(dmCoins)
+            }).then(() => {
+                 Tg.showAlert(`Converted ${points} Points to ${dmCoins} DM COIN!`);
+            });
+        }
+        
+        function requestWithdrawal() {
+            const wallet = document.getElementById('solana-wallet').value.trim();
+            const amount = parseFloat(document.getElementById('withdraw-amount').value);
+            
+            if (!wallet || amount <= 0) {
+                Tg.showAlert('Please enter a valid wallet address and amount.');
+                return;
+            }
+            
+            // ⚠️ Minimal wallet validation (replace with better regex)
+            if (wallet.length < 32 || !wallet.startsWith('A') && !wallet.startsWith('B')) {
+                Tg.showAlert('Please enter a valid Solana Wallet Address.');
+                return;
+            }
+            
+            // Check user's DM COIN balance (can be done locally for UX, but must be checked securely on server/security rules)
+            // ... (assume balance check passes)
+            
+            const withdrawalData = {
+                userId: userData.id,
+                username: userData.username,
+                walletAddress: wallet,
+                amountDM: amount,
+                status: 'Pending',
+                requestDate: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            
+            db.collection('withdrawals').add(withdrawalData).then(() => {
+                // Deduct DM COIN (Requires a transaction or cloud function to ensure atomicity)
+                userDocRef.update({
+                    totalDMCoins: firebase.firestore.FieldValue.increment(-amount)
+                });
+                Tg.showAlert(`Withdrawal request for ${amount} DM COIN submitted! Status: Pending`);
+            }).catch(e => {
+                console.error("Error submitting withdrawal:", e);
+                Tg.showAlert("Error submitting withdrawal request.");
+            });
+        }
+        
+        // --- 13. ADMIN PANEL STUBS (Client-side login/controls only) ---
+        function handleAdminLogin() {
+            const email = document.getElementById('admin-email').value;
+            const password = document.getElementById('admin-password').value;
+            const msg = document.getElementById('admin-login-message');
+            
+            // ⚠️ INSECURE HARDCODED CHECK - REPLACE WITH FIREBASE AUTHENTICATION
+            if (email === 'ahnafadilbsja@gmail.com' && password === 'dmadmin') {
+                document.getElementById('admin-login-form').classList.add('hidden');
+                document.getElementById('admin-controls').classList.remove('hidden');
+                msg.textContent = 'Login Successful!';
+                msg.style.color = 'green';
+                // In a real app, you would use Firebase Auth and check a user 'role' field
+            } else {
+                msg.textContent = 'Invalid Credentials.';
+                msg.style.color = 'red';
+            }
+        }
+        
+        async function updateSettings(setting) {
+             // ⚠️ STUB: Requires Admin authentication and Firestore security rules
+             if (setting === 'farming') {
+                 const rate = parseInt(document.getElementById('farm-rate').value);
+                 await db.collection('settings').doc('global').set({
+                     farmRate: rate,
+                     // Update other settings
+                 }, { merge: true });
+                 Tg.showAlert('Farming rate updated (Client-side STUB).');
+             }
+        }
+        
+        function sendBroadcast() {
+             // ⚠️ STUB: Requires a server/Cloud Function to call the Telegram Bot API method
+             Tg.showAlert('Broadcast sent! (Server-side execution required)');
+        }
+
+        // --- FINAL CALL TO START THE APP ---
+        document.addEventListener('DOMContentLoaded', initializeApp);
+    </script>
+</body>
+</html>
